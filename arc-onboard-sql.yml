@@ -1,0 +1,50 @@
+---
+- name: Onboard SQL Server to Azure Arc
+  hosts: all
+  become: yes
+  vars:
+    subscription_id: "{{ lookup('env', 'AZURE_SUBSCRIPTION_ID') }}"
+    resource_group: "rg01-awx"
+    tenant_id: "{{ lookup('env', 'AZURE_TENANT') }}"
+    location: "eastus"
+    service_principal_id: "{{ lookup('env', 'AZURE_CLIENT_ID') }}"
+    service_principal_secret: "{{ lookup('env', 'AZURE_SECRET') }}"
+
+  tasks:
+    - name: Create temp directory
+      win_file:
+        path: C:\Temp
+        state: directory
+
+    - name: Download Azure Connected Machine agent
+      win_get_url:
+        url: https://aka.ms/AzureConnectedMachineAgent
+        dest: C:\Temp\AzureConnectedMachineAgent.msi
+
+    - name: Install Azure Connected Machine agent
+      win_package:
+        path: C:\Temp\AzureConnectedMachineAgent.msi
+        state: present
+      register: agent_install
+
+    - name: Connect machine to Azure Arc
+      win_shell: |
+        & "$env:ProgramW6432\AzureConnectedMachineAgent\azcmagent.exe" connect `
+          --service-principal-id "{{ service_principal_id }}" `
+          --service-principal-secret "{{ service_principal_secret }}" `
+          --tenant-id "{{ tenant_id }}" `
+          --subscription-id "{{ subscription_id }}" `
+          --resource-group "{{ resource_group }}" `
+          --location "{{ location }}" `
+          --tags "Environment=Production,Application=SQL"
+      register: arc_connect
+      when: agent_install.changed or agent_install.reboot_required == false
+
+    - name: Verify Arc connection status
+      win_shell: |
+        & "$env:ProgramW6432\AzureConnectedMachineAgent\azcmagent.exe" show
+      register: arc_status
+
+    - name: Display connection status
+      debug:
+        var: arc_status.stdout_lines
