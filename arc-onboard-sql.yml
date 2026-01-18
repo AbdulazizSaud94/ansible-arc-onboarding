@@ -4,7 +4,7 @@
   become: yes
   vars:
     subscription_id: "{{ lookup('env', 'AZURE_SUBSCRIPTION_ID') }}"
-    resource_group: "rg01-awx"
+    resource_group: "{{ lookup('env', 'AZURE_RESOURCE_GROUP') }}"
     tenant_id: "{{ lookup('env', 'AZURE_TENANT') }}"
     location: "eastus"
     service_principal_id: "{{ lookup('env', 'AZURE_CLIENT_ID') }}"
